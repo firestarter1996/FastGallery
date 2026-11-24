@@ -208,6 +208,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     override fun onStart() {
         super.onStart()
+        if (mItemCacheSize > 0) binding.mediaGrid.setItemViewCacheSize(mItemCacheSize)   // fast27: back after a trim
         mTempShowHiddenHandler.removeCallbacksAndMessages(null)
     }
 
@@ -1253,6 +1254,31 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     // fast24: thumbnails a few rows ahead of a scroll are fetched before their tiles appear (owner 11-23-2026:
     // "thumbs disappear while fast scroll"), and a few rows of bound tiles are kept when they leave the screen
     private var mScrollPreloader: RecyclerView.OnScrollListener? = null
+    private var mListPreloader: ListPreloader<Medium>? = null
+    private var mItemCacheSize = 0
+
+    // fast27: when Android moves the stopped app to the cached list, the preloaded rows and the kept off screen rows are
+    // let go (their thumbnails stay on disk), so a cached FastGallery holds only the tiles on screen. The tiles on screen
+    // stay bound, so coming back still shows them at once.
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level < android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || PerfTrace.legacy) return
+        try {
+            releasePreloads()
+            if (mItemCacheSize > 0) binding.mediaGrid.setItemViewCacheSize(0)   // off screen rows recycled: Glide clears them
+            binding.mediaGrid.recycledViewPool.clear()
+            Glide.get(applicationContext).clearMemory()
+            PerfTrace.mark("trim_released", "level=$level")
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** ListPreloader only lets its targets go when the scroll direction flips; two empty calls flip it at least once. */
+    private fun releasePreloads() {
+        val list = mListPreloader ?: return
+        list.onScroll(null, Int.MAX_VALUE / 2, 0, 0)
+        list.onScroll(null, 0, 0, 0)
+    }
 
     private fun setupScrollPreloader() {
         try {
@@ -1270,7 +1296,11 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
                 override fun getPreloadRequestBuilder(item: Medium): RequestBuilder<*> = ThumbWarm.request(this@MediaActivity, item, spec)
             }
-            val list = ListPreloader(Glide.with(applicationContext), provider, FixedPreloadSizeProvider<Medium>(spec.width, spec.height), cols * 6)
+            // fast27: the screen's own request manager, so preloads pause in onStop and end with the screen (with the app's one
+            // they kept decoding after the app was left, making binder calls while cached)
+            releasePreloads()
+            val list = ListPreloader(Glide.with(this), provider, FixedPreloadSizeProvider<Medium>(spec.width, spec.height), cols * 6)
+            mListPreloader = list
             // the same bridge as Glide's recyclerview integration (not a dependency here): first visible, visible count, total
             val preloader = object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
@@ -1286,7 +1316,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             }
             mScrollPreloader = preloader
             binding.mediaGrid.addOnScrollListener(preloader)
-            binding.mediaGrid.setItemViewCacheSize(cols * 3)
+            mItemCacheSize = cols * 3
+            binding.mediaGrid.setItemViewCacheSize(mItemCacheSize)
         } catch (_: Throwable) {
         }
     }

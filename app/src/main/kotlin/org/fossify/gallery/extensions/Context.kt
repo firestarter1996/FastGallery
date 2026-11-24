@@ -757,6 +757,26 @@ fun Context.loadImageBase(
  * The Glide request used for grid thumbnails. Shared by the grids and the nightly ThumbnailPreloader so both produce
  * the exact same disk-cache key (model, signature, size, transformations and decode options must all match).
  */
+/**
+ * fast27: a screen's thumbnails load through that screen's own Glide request manager, so they pause when the app is left
+ * (onStop) and end with the screen. With the app wide manager they kept decoding after the app went to the background
+ * (video frames go through the media services, which is binder traffic): on the 8 Pro Android then could not freeze
+ * the cached app and killed it ("excessive binder traffic during cached"). Same memory cache keys either way.
+ * Other callers (jobs, widgets, a destroyed or a not yet started screen, background threads) keep the app wide one.
+ */
+private fun Context.thumbnailRequestManager(): com.bumptech.glide.RequestManager {
+    val activity = this as? android.app.Activity
+    if (activity != null && !activity.isDestroyed && !activity.isFinishing && !org.fossify.gallery.helpers.PerfTrace.legacy &&
+        android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
+    ) {
+        try {
+            return Glide.with(activity)
+        } catch (_: Exception) {
+        }
+    }
+    return Glide.with(applicationContext)
+}
+
 @SuppressLint("CheckResult")
 fun Context.buildThumbnailRequest(
     path: String,
@@ -810,7 +830,7 @@ fun Context.buildThumbnailRequest(
     }
 
     WebpBitmapFactory.sUseSystemDecoder = false // CVE-2023-4863
-    return Glide.with(applicationContext)
+    return thumbnailRequestManager()
         .load(path)
         .apply(options)
         .set(WebpDownsampler.USE_SYSTEM_DECODER, false) // CVE-2023-4863

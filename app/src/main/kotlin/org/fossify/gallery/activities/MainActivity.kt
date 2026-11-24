@@ -187,6 +187,11 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     private var mIsGettingDirs = false
     private var mLoadedInitialPhotos = false
     private var mShouldStopFetching = false
+    // fast27: true from onStop to onStart. The album rescan stops when the screen is left, so a cached FastGallery makes no
+    // MediaStore calls (on the 8 Pro a rescan still running ~10 s after leaving made Android kill the app for "excessive
+    // binder traffic during cached"); onResume starts a fresh, cheap rescan anyway.
+    @Volatile
+    private var mStopped = false
     private var mWasDefaultFolderChecked = false
     private var mWasMediaManagementPromptShown = false
     private var mLatestMediaId = 0L
@@ -382,6 +387,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     override fun onStart() {
         super.onStart()
+        mStopped = false
         mTempShowHiddenHandler.removeCallbacksAndMessages(null)
     }
 
@@ -466,6 +472,11 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) {
+            mStopped = true
+            mShouldStopFetching = true
+            mLastMediaFetcher?.shouldStop = true
+        }
 
         if (config.temporarilyShowHidden || config.tempSkipDeleteConfirmation || config.temporarilyShowExcluded) {
             mTempShowHiddenHandler.postDelayed({
@@ -492,7 +503,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
             if (!config.showAll) {
                 mLastMediaFetcher?.shouldStop = true
-                GalleryDatabase.destroyInstance()
+                // fast27: the database stays open. Closing it here (swiping the app away from Recents) crashed a rescan
+                // still finishing its query in the background (8 Pro, 11-23-2026: "connection pool has been closed",
+                // "Couldn't read row ... from CursorWindow"); the app wide Room instance is reused by the next screen.
             }
         }
     }
@@ -1205,6 +1218,13 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         resultIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
+    // fast27: the rescan's long MediaStore steps are checked one by one, so leaving the app ends the rescan at the next step
+    private fun scanStoppedAt(step: String): Boolean {
+        if (PerfTrace.legacy || !(mStopped || isDestroyed)) return false
+        PerfTrace.mark("scan_stopped", step)
+        return true
+    }
+
     private fun itemClicked(path: String) {
         if (!mIsThirdPartyIntent) ThumbWarm.warmAlbum(this, path)   // fast24: first screen thumbnails decode during the open
         handleLockedFolderOpening(path) { success ->
@@ -1271,6 +1291,12 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             CoverSnapshot.save(applicationContext, dirs)
         }
 
+        // fast27: left before the cached folders arrived: no rescan in the background (the next onResume runs one)
+        if (mStopped && !PerfTrace.legacy) {
+            PerfTrace.mark("scan_skipped_stopped")
+            return
+        }
+
         // cached folders have been loaded, recheck folders one by one starting with the first displayed
         mLastMediaFetcher?.shouldStop = true
         mLastMediaFetcher = MediaFetcher(applicationContext)
@@ -1282,7 +1308,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         val hiddenString = getString(R.string.hidden)
         val albumCovers = config.parseAlbumCovers()
         val includedFolders = config.includedFolders
+        if (scanStoppedAt("before_nomedia")) return
         val noMediaFolders = recentNoMediaFolders() ?: getNoMediaFoldersSync()
+        if (scanStoppedAt("after_nomedia")) return
         val tempFolderPath = config.tempFolderPath
         val getProperFileSize = config.directorySorting and SORT_BY_SIZE != 0
         val dirPathsToRemove = ArrayList<String>()
@@ -1292,6 +1320,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (isFullLoad && !mIsThirdPartyIntent) {
             org.fossify.gallery.helpers.DbRepair.run(applicationContext)
         }
+        if (scanStoppedAt("after_repair")) return
         // FastGallery: the global maps are built lazily, only if some folder needs a full walk (legacy: always, up front)
         val lazyMaps = LazyScanMaps(mLastMediaFetcher!!)
         val lastModifieds = if (PerfTrace.legacy) mLastMediaFetcher!!.getLastModifieds() else HashMap()
@@ -1336,6 +1365,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             }
         }
 
+        if (scanStoppedAt("before_mediastore")) return
         // fetch files from MediaStore only, unless the app has the MANAGE_EXTERNAL_STORAGE permission on Android 11+
         val android11Files = mLastMediaFetcher?.getAndroid11FolderMedia(
             isPickImage = getImagesOnly,
@@ -1349,7 +1379,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         try {
             for (directory in dirs) {
                 val dirStart = PerfTrace.sinceStart()
-                if (mShouldStopFetching || isDestroyed || isFinishing) {
+                if (mShouldStopFetching || mStopped || isDestroyed || isFinishing) {
                     return
                 }
 
@@ -1484,7 +1514,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         PerfTrace.mark("scan_known_done", "remaining=${foldersToScan.size}")
         // check the remaining folders which were not cached at all yet
         for (folder in foldersToScan) {
-            if (mShouldStopFetching || isDestroyed || isFinishing) {
+            if (mShouldStopFetching || mStopped || isDestroyed || isFinishing) {
                 return
             }
             val folderStart = PerfTrace.sinceStart()
