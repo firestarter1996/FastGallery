@@ -1081,6 +1081,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             when (config.videoPlayerType) {
                 VIDEO_PLAYER_SYSTEM -> openSystemDefaultPlayer(path)
                 VIDEO_PLAYER_APP -> if (config.gestureVideoPlayer) {
+                    // fast27: the player's previous and next buttons step through this album's videos in grid order
+                    org.fossify.gallery.helpers.VideoQueue.set(mMedia.filter { it is Medium && it.isVideo() }.map { it as Medium })
                     launchGesturePlayer(path, poster = mMedia.firstOrNull { it is Medium && it.path == path } as? Medium)
                 } else openInViewPager(path)
                 else -> openInViewPager(path) // unreachable by design

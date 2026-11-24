@@ -14,8 +14,8 @@ import java.io.File
 /**
  * FastGallery (fast11) keep-alive: an idle started service (no notification, no work, no wakelocks). While it runs,
  * Android ranks the process as a service instead of a cached app, so it is not dropped by the "too many cached/empty
- * processes" trimming and is among the last picked by the low-memory killer; launches stay warm. START_STICKY brings the
- * process back if the low-memory killer (or a Recents swipe) kills it anyway.
+ * processes" trimming and is among the last picked by the low-memory killer; launches stay warm. Since fast27 it is not
+ * sticky: once the low-memory killer (or a Recents swipe) takes the process it stays gone until the next launch.
  *
  * Only runs when the app is on the battery-optimisation allowlist (Unrestricted battery), since Android stops
  * background services of other apps after about a minute anyway.
@@ -33,7 +33,10 @@ class KeepAliveService : Service() {
         }
         PerfTrace.mark("keepalive_on", "flags=$flags")
         KeepAlive.scheduleRefresh(this)
-        return START_STICKY
+        // fast27: not sticky. Under memory pressure the low memory killer took the process and START_STICKY brought it
+        // straight back, 4 times in one minute on the 8 Pro (11-24 04:05 to 04:07, 315 MB free), each restart running
+        // App.onCreate and being killed again while the owner was opening the app. A killed process now stays gone.
+        return START_NOT_STICKY
     }
 }
 

@@ -53,6 +53,10 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.google.android.material.appbar.AppBarLayout
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
+import org.fossify.commons.extensions.getFinalUriFromPath
+import org.fossify.commons.extensions.getUriMimeType
+import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.gallery.BuildConfig
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.fadeIn
 import org.fossify.commons.extensions.fadeOut
@@ -104,6 +108,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     TextureView.SurfaceTextureListener, PlaybackSpeedListener {
     companion object {
         private const val PLAY_WHEN_READY_DRAG_DELAY = 100L
+        private const val EXTRA_QUEUE_AUTOPLAY = "fg_queue_autoplay"
         private const val UPDATE_INTERVAL_MS = 250L
         private const val TOUCH_SLOP_DIVIDER = 3
     }
@@ -114,6 +119,8 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private var mIsDragged = false
     // fast19: true while a swipe or seek bar drag holds playback; the player listener must not read that hold as a pause
     private var mSeekHold = false
+    private var mScrubbing = false
+    private var mSwipeTarget = 0L
     private var mIsOrientationLocked = false
     private var mHasAudio = true
     private var mScreenWidth = 0
@@ -205,6 +212,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
     override fun onPause() {
         super.onPause()
+        if (mScrubbing) endScrub(mExoPlayer?.currentPosition ?: 0L)   // fast27: never left on key frame seeks
         if (shouldKeepPlayingInBackground()) {
             // fast17: screen off or app in the background: audio and position carry on under the media session;
             // the picture is detached so the decoder never waits on a TextureView nobody is drawing
@@ -363,6 +371,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             )
         )
         binding.bottomVideoTimeHolder.videoPrevFile.setOnClickListener { handlePrevFile() }
+        setupQueueButtons()
 
         val gestureDetector =
             GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -598,7 +607,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 setLastVideoSavedPosition()
             }
 
-            if (config.autoplayVideos) {
+            if (config.autoplayVideos || intent.getBooleanExtra(EXTRA_QUEUE_AUTOPLAY, false)) {
                 resumeVideo()
             } else {
                 binding.bottomVideoTimeHolder.videoTogglePlayPause.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
@@ -946,8 +955,14 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                     val skipLength = mDuration * (percent.toDouble() / 100)
                     var newProgress = mProgressAtDown + skipLength
                     newProgress = newProgress.coerceIn(0.0, mExoPlayer!!.duration.toDouble())
-                    setPosition(newProgress.toLong())
-                    resetPlayWhenReady()
+                    if (org.fossify.gallery.helpers.PerfTrace.legacy) {
+                        setPosition(newProgress.toLong())
+                        resetPlayWhenReady()
+                    } else {
+                        mSwipeTarget = newProgress.toLong()
+                        binding.bottomVideoTimeHolder.videoSeekbar.progress = mSwipeTarget.toInt()
+                        scrubTo(mSwipeTarget)
+                    }
                 }
             }
 
@@ -964,6 +979,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 }
 
                 mIgnoreCloseDown = false
+                if (mIsDragged && mScrubbing) endScrub(mSwipeTarget)
                 if (mIsDragged) {
                     if (mIsFullscreen) {
                         arrayOf(
@@ -981,6 +997,62 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                     }
                 }
                 mIsDragged = false
+            }
+        }
+    }
+
+    /**
+     * fast27: opened from an album grid (not from the photo viewer, which has its own next and previous result), the
+     * previous and next buttons step through the album's videos (VideoQueue); dimmed at either end, no wrap around.
+     */
+    private fun setupQueueButtons() {
+        if (intent.getBooleanExtra(SHOW_NEXT_ITEM, false) || intent.getBooleanExtra(SHOW_PREV_ITEM, false)) return
+        val index = org.fossify.gallery.helpers.VideoQueue.indexOf(org.fossify.gallery.helpers.VideoPoster.pathOf(intent))
+        if (index < 0 || org.fossify.gallery.helpers.VideoQueue.size() < 2) return
+        val prev = binding.bottomVideoTimeHolder.videoPrevFile
+        val next = binding.bottomVideoTimeHolder.videoNextFile
+        val hasPrev = index > 0
+        val hasNext = index < org.fossify.gallery.helpers.VideoQueue.size() - 1
+        prev.beVisible(); next.beVisible()
+        prev.isEnabled = hasPrev; prev.alpha = if (hasPrev) 1f else 0.3f
+        next.isEnabled = hasNext; next.alpha = if (hasNext) 1f else 0.3f
+        prev.setOnClickListener { openQueued(index - 1) }
+        next.setOnClickListener { openQueued(index + 1) }
+    }
+
+    private var mOpeningQueued = false
+
+    private fun openQueued(index: Int) {
+        val medium = org.fossify.gallery.helpers.VideoQueue.at(index) ?: return
+        if (mOpeningQueued || isFinishing || isDestroyed) return
+        mOpeningQueued = true
+        saveVideoProgress()
+        mExoPlayer?.playWhenReady = false
+        org.fossify.gallery.helpers.PerfTrace.mark("queue_open", "index=$index")
+        ensureBackgroundThread {
+            val uri = try {
+                getFinalUriFromPath(medium.path, BuildConfig.APPLICATION_ID)
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (uri == null || isFinishing || isDestroyed) {
+                    mOpeningQueued = false
+                    return@runOnUiThread
+                }
+                try {
+                    Intent(applicationContext, VideoPlayerActivity::class.java).apply {
+                        setDataAndType(uri, getUriMimeType(medium.path, uri))
+                        putExtra(EXTRA_QUEUE_AUTOPLAY, true)
+                        org.fossify.gallery.helpers.VideoPoster.putExtras(this, medium)
+                        startActivity(this)
+                    }
+                    overridePendingTransition(0, 0)
+                    finish()
+                    overridePendingTransition(0, 0)
+                } catch (e: Exception) {
+                    mOpeningQueued = false
+                }
             }
         }
     }
@@ -1026,9 +1098,45 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
         if (mExoPlayer != null && fromUser) {
-            setPosition(progress.toLong())
-            resetPlayWhenReady()
+            if (mIsDragged && !org.fossify.gallery.helpers.PerfTrace.legacy) {
+                scrubTo(progress.toLong())
+            } else {
+                setPosition(progress.toLong())
+                resetPlayWhenReady()
+            }
         }
+    }
+
+    /**
+     * fast27 (owner 11-23-2026: "Seeking with the seek bar also delayed from seek to play"). While a finger drags the seek
+     * bar or the video, each step jumps to the nearest key frame (CLOSEST_SYNC): the frame shows at once instead of the
+     * decoder working through every frame up to an exact spot on each step. The player stays paused during the drag
+     * (one pause, not one per step); on release one EXACT seek lands on the chosen spot and playback resumes at once.
+     */
+    private fun scrubTo(ms: Long) {
+        val player = mExoPlayer ?: return
+        if (!mScrubbing) {
+            mScrubbing = true
+            mSeekHold = true
+            mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
+            player.playWhenReady = false
+            player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+        }
+        player.seekTo(ms)
+        binding.bottomVideoTimeHolder.videoCurrTime.text = ms.getFormattedDuration()
+    }
+
+    private fun endScrub(ms: Long) {
+        val player = mExoPlayer ?: return
+        if (!mScrubbing) return
+        mScrubbing = false
+        mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
+        player.setSeekParameters(SeekParameters.EXACT)
+        org.fossify.gallery.helpers.PerfTrace.mark("seek_release", "to=$ms playing=$mIsPlaying")
+        player.seekTo(ms)
+        mCurrTime = ms
+        if (mIsPlaying) player.playWhenReady = true
+        mSeekHold = false
     }
 
     override fun onStartTrackingTouch(seekBar: SeekBar?) {
@@ -1039,9 +1147,13 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         if (mExoPlayer == null)
             return
 
-        mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
-        if (mIsPlaying) {
-            mExoPlayer!!.playWhenReady = true
+        if (mScrubbing) {
+            endScrub(seekBar?.progress?.toLong() ?: mExoPlayer!!.currentPosition)
+        } else {
+            mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
+            if (mIsPlaying) {
+                mExoPlayer!!.playWhenReady = true
+            }
         }
 
         mSeekHold = false

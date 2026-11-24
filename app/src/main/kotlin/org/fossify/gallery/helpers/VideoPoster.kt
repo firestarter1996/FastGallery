@@ -32,6 +32,8 @@ object VideoPoster {
     private const val EXTRA_SIG = "fg_poster_sig"
     private const val EXTRA_PARENT = "fg_poster_parent"
 
+    fun pathOf(intent: Intent): String? = intent.getStringExtra(EXTRA_PATH)
+
     fun putExtras(intent: Intent, medium: Medium?) {
         medium ?: return
         intent.putExtra(EXTRA_PATH, medium.path)
@@ -42,6 +44,39 @@ object VideoPoster {
     /** calls [onReady] on the main thread with the poster, or never (no cached thumbnail, unknown size, switched off) */
     fun load(activity: Activity, intent: Intent, uri: Uri, onSize: (Int, Int) -> Unit, onReady: (Drawable) -> Unit) {
         val started = PerfTrace.sinceStart()
+        // fast27 (owner 11-23-2026: "Fg is slow when opening a video. I see it slowly redraw when it transitions from
+        // thumbnail to portrait"): opened from the grid, everything the poster needs is in the intent, so the size
+        // lookup (one indexed MediaStore row) and the Glide memory cache hit run right here, before the first frame.
+        // The background hop and the post back to the main thread used to land after the first frames had been drawn.
+        if (!PerfTrace.legacy && !File(activity.filesDir, "perf_no_video_poster").exists()) {
+            val path = intent.getStringExtra(EXTRA_PATH)
+            val sig = intent.getStringExtra(EXTRA_SIG)
+            val parent = intent.getStringExtra(EXTRA_PARENT)
+            if (path != null && sig != null && parent != null) {
+                val size = displayedSize(activity, path)
+                val spec = ThumbSizes.get(activity, "media:$parent") ?: ThumbSizes.get(activity, "media")
+                if (size != null) {
+                    val (w, h) = size
+                    onSize(w, h)
+                    if (spec != null && spec.round == ROUNDED_CORNERS_NONE) {
+                        activity.buildThumbnailRequest(
+                            path = path, cropThumbnails = spec.crop, roundCorners = spec.round,
+                            signature = ObjectKey(sig), animate = spec.animate
+                        ).onlyRetrieveFromCache(true)
+                            .into(object : CustomTarget<Drawable>(spec.width, spec.height) {
+                                override fun onResourceReady(resource: Drawable, transition: Transition<in Drawable>?) {
+                                    val bmp = (resource as? BitmapDrawable)?.bitmap ?: return
+                                    PerfTrace.mark("player_poster", "took=${PerfTrace.sinceStart() - started} ${w}x$h crop=${spec.crop} sync")
+                                    if (!activity.isFinishing && !activity.isDestroyed) onReady(ViewerPlaceholderDrawable(bmp, w, h, spec.crop))
+                                }
+
+                                override fun onLoadCleared(placeholder: Drawable?) {}
+                            })
+                    }
+                    return
+                }
+            }
+        }
         ensureBackgroundThread {
             if (File(activity.filesDir, "perf_no_video_poster").exists()) return@ensureBackgroundThread
             var path = intent.getStringExtra(EXTRA_PATH)
