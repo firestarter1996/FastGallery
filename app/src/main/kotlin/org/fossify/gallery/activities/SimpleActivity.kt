@@ -94,18 +94,65 @@ open class SimpleActivity : BaseSimpleActivity() {
     }
 
     protected fun registerFileUpdateListener() {
+        listening.add(this)
+        if (!observersOff) addObserver()
+    }
+
+    protected fun unregisterFileUpdateListener() {
+        listening.remove(this)
+        removeObserver()
+    }
+
+    private fun addObserver() {
+        if (observerOn) return
         try {
             contentResolver.registerContentObserver(Images.Media.EXTERNAL_CONTENT_URI, true, observer)
             contentResolver.registerContentObserver(Video.Media.EXTERNAL_CONTENT_URI, true, observer)
+            observerOn = true
         } catch (ignored: Exception) {
         }
     }
 
-    protected fun unregisterFileUpdateListener() {
+    private fun removeObserver() {
+        if (!observerOn) return
         try {
             contentResolver.unregisterContentObserver(observer)
         } catch (ignored: Exception) {
         }
+        observerOn = false
+    }
+
+    private var observerOn = false
+
+    // fast27: the MediaStore observers stayed registered while the app sat in the background, so every photo saved,
+    // moved or deleted anywhere on the phone sent a binder call to the cached (frozen) process; on the 8 Pro Android
+    // killed it for "excessive binder traffic during cached". Those calls were already ignored while no gallery screen
+    // was started (see the observer above), so the observers now come off when the last screen stops and go back on at
+    // the next start; the grids rescan on return as before.
+    override fun onStart() {
+        super.onStart()
+        if (observersOff) {
+            observersOff = false
+            listening.toList().forEach { it.addObserver() }
+            org.fossify.gallery.helpers.PerfTrace.mark("observers_on", "screens=${listening.size}")
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !observersOff && org.fossify.gallery.App.startedActivities == 0 &&
+            !org.fossify.gallery.helpers.PerfTrace.legacy
+        ) {
+            observersOff = true
+            listening.toList().forEach { it.removeObserver() }
+            org.fossify.gallery.helpers.PerfTrace.mark("observers_off", "screens=${listening.size}")
+        }
+    }
+
+    companion object {
+        // main thread only; weak so a destroyed screen never stays here
+        private val listening: MutableSet<SimpleActivity> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+        private var observersOff = false
     }
 
     protected fun showAddIncludedFolderDialog(callback: () -> Unit) {

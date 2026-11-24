@@ -309,6 +309,9 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     override fun onStop() {
         super.onStop()
+        // fast27: a fling still running when the album is left kept binding rows, so Glide went on decoding about 60 to 100
+        // thumbnails (4 to 5 s of CPU) after the app was in the background.
+        if (!isChangingConfigurations && !PerfTrace.legacy) binding.mediaGrid.stopScroll()
 
         if (config.temporarilyShowHidden || config.tempSkipDeleteConfirmation) {
             mTempShowHiddenHandler.postDelayed({

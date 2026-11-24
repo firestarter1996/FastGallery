@@ -476,6 +476,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             mStopped = true
             mShouldStopFetching = true
             mLastMediaFetcher?.shouldStop = true
+            // fast27: a fling still running when the screen is left kept binding rows and decoding covers off screen
+            if (!PerfTrace.legacy) binding.directoriesGrid.stopScroll()
         }
 
         if (config.temporarilyShowHidden || config.tempSkipDeleteConfirmation || config.temporarilyShowExcluded) {

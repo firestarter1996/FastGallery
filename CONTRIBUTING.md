@@ -20,6 +20,17 @@ the way it is in stock Fossify. Two rules hold for every code path that writes m
 `helpers/DbRepair` purges rows that break rule 1 and fixes dates that break rule 2 on every full load.
 `app/src/test/.../MediaVisibilityTest.kt` must pass before a release: `./gradlew testFossDebugUnitTest`.
 
+### Nothing runs in the background (fast27, 11-23-2026)
+Android kills a cached app that keeps receiving binder calls ("excessive binder traffic during cached") or keeps the
+CPU busy. Rules for every screen:
+- MediaStore observers (`SimpleActivity.registerFileUpdateListener`) come off when the last screen stops and go back on
+  at the next start. Never register an observer that stays on while no screen is started.
+- The album rescan in `MainActivity` stops between its steps once the screen is stopped and runs again on return.
+- Grid thumbnails load through the screen's own Glide request manager (`thumbnailRequestManager`), so Glide pauses
+  them in onStop; both grids call `stopScroll()` in onStop so a running fling cannot bind rows in the background.
+- `MediaActivity.onTrimMemory` (TRIM_MEMORY_BACKGROUND) releases the preloader, the off screen rows and Glide's memory cache.
+- The database is never closed in onDestroy: a query still running on another thread crashed on the closed pool.
+
 ### Album snapshot survives updates (fast26, 11-23-2026)
 `helpers/DirSnapshot` draws the album grid in the first frame of a cold start. Its key must never carry the app's
 version code again: until fast25 it did, so the first launch after every update showed an empty grid until the Room
