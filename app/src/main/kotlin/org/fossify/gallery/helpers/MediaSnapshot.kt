@@ -22,7 +22,8 @@ import java.util.Locale
  * (sections included, exactly as the adapter got them) are written after every real load, and MediaActivity binds
  * them on its first frame; the DB list and then the scan result replace them as before.
  *
- * A snapshot is used only when it was written with the same view settings (sorting, grouping, type filter, hidden
+ * fast28: a snapshot is shown even when the folder changed since or the day turned (see [read]); before that it was
+ * used only when it was written with the same view settings (sorting, grouping, type filter, hidden
  * files, horizontal scroll, date format and, for daily groups, the same day, so "Today"/"Yesterday" stay right) and
  * the folder's mtime is unchanged since the list it came from was scanned, i.e. no file was added, removed or renamed.
  * Bounded: [MAX_ALBUMS] most recently written albums, older files are deleted.
@@ -30,7 +31,7 @@ import java.util.Locale
 object MediaSnapshot {
     private const val DIR_NAME = "media_snapshot"
     private const val VERSION = 1
-    private const val MAX_ALBUMS = 24
+    private const val MAX_ALBUMS = 64   // fast28: was 24; about 20 KB each
     private const val MIN_ITEMS = 120
 
     private fun dir(context: Context) = File(context.filesDir, DIR_NAME)
@@ -63,8 +64,15 @@ object MediaSnapshot {
             if (dirMtime <= 0L) return null
             DataInputStream(f.inputStream().buffered(32 * 1024)).use { input ->
                 if (input.readInt() != VERSION) return null
-                if (input.readUTF() != settingsKey(context, path)) return null
-                if (input.readLong() != dirMtime) return null
+                // fast28 (owner 11-24-2026: "Fg still black screen on album launch"): the saved first screen used to be
+                // thrown away whenever the folder had changed since (every new photo or screenshot, so Camera and
+                // Screenshots nearly always) or the day had turned, and the album then sat black until the 18k row
+                // list came out of the database. A slightly old first screen is drawn instead; the fresh list
+                // replaces it a moment later exactly as before. Only a change of view settings still discards it.
+                val savedKey = input.readUTF()
+                val key = settingsKey(context, path)
+                if (savedKey.substringBeforeLast('|') != key.substringBeforeLast('|')) return null
+                input.readLong()   // the folder mtime it was written at: no longer a reason to show nothing
                 val n = input.readInt()
                 val items = ArrayList<ThumbnailItem>(n)
                 repeat(n) {

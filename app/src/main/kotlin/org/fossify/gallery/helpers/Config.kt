@@ -601,6 +601,18 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean("bottom_bar_icons_only", true)
         set(bottomBarIconsOnly) = prefs.edit().putBoolean("bottom_bar_icons_only", bottomBarIconsOnly).apply()
 
+    // fast28 (owner 11-28-2026: "need an option to set default tab in each fast app"): the "Open on" setting.
+    // 1 = Gallery, 2 = Search, -1 = Last used tab (the tab that was open when the app was last left)
+    var openOnTab: Int
+        get() = prefs.getInt("fast_open_on_tab", 1)
+        set(openOnTab) = prefs.edit().putInt("fast_open_on_tab", openOnTab).apply()
+
+    var lastUsedTab: Int
+        get() = prefs.getInt("fast_last_used_tab", 1)
+        set(lastUsedTab) {
+            if (lastUsedTab != this.lastUsedTab) prefs.edit().putInt("fast_last_used_tab", lastUsedTab).apply()
+        }
+
     // fast23: the bottom bar stays on the album grid too (owner 11-23-2026), on by default
     var keepBottomBarInAlbums: Boolean
         get() = prefs.getBoolean("keep_bottom_bar_in_albums", true)

@@ -947,6 +947,30 @@
 
             </RelativeLayout>
 
+            <!-- fast28, shared wording with Fast Dialer: which tab the app opens on -->
+            <RelativeLayout
+                android:id="@+id/settings_open_on_holder"
+                style="@style/SettingsHolderTextViewStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_open_on_label"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/fast_open_on" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_open_on"
+                    style="@style/SettingsTextValueStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@+id/settings_open_on_label"
+                    tools:text="@string/fg_tab_gallery" />
+
+            </RelativeLayout>
+
             <RelativeLayout
                 android:id="@+id/settings_bottom_bar_icons_only_holder"
                 style="@style/SettingsHolderSwitchStyle"

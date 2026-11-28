@@ -231,6 +231,7 @@ class SettingsActivity : SimpleActivity() {
         setupFolderThumbnailStyle()
         setupKeepLastModified()
         setupNightlyThumbnailPreload()
+        setupOpenOn()
         setupBottomBarIconsOnly()
         setupKeepBottomBarInAlbums()
         setupEnablePullToRefresh()
@@ -725,6 +726,29 @@ class SettingsActivity : SimpleActivity() {
             }
         }
     }
+
+    private fun setupOpenOn() {
+        binding.settingsOpenOn.text = getOpenOnText()
+        binding.settingsOpenOnHolder.setOnClickListener {
+            val items = arrayListOf(
+                RadioItem(1, getString(R.string.fg_tab_gallery)),
+                RadioItem(2, getString(R.string.fg_tab_search)),
+                RadioItem(-1, getString(R.string.fast_last_used_tab))
+            )
+            RadioGroupDialog(this@SettingsActivity, items, config.openOnTab) {
+                config.openOnTab = it as Int
+                binding.settingsOpenOn.text = getOpenOnText()
+            }
+        }
+    }
+
+    private fun getOpenOnText() = getString(
+        when (config.openOnTab) {
+            2 -> R.string.fg_tab_search
+            -1 -> R.string.fast_last_used_tab
+            else -> R.string.fg_tab_gallery
+        }
+    )
 
     private fun setupBottomBarIconsOnly() {
         binding.settingsBottomBarIconsOnly.isChecked = config.bottomBarIconsOnly

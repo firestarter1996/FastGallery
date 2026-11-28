@@ -273,6 +273,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             padBottomImeAndSystem = listOf(binding.directoriesGrid)
         )
         setupBottomTabs()
+        applyOpenOn(savedInstanceState)
 
         binding.directoriesRefreshLayout.setOnRefreshListener { getDirectories() }
         storeStateVariables()
@@ -463,6 +464,10 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     override fun onPause() {
         super.onPause()
+        try {
+            if (!mIsThirdPartyIntent) config.lastUsedTab = if (binding.mainMenu.isSearchOpen) 2 else 1
+        } catch (_: Throwable) {
+        }
         mPollAllowed = false
         binding.directoriesRefreshLayout.isRefreshing = false
         mIsGettingDirs = false
@@ -620,6 +625,22 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             }
         }
         binding.mainMenu.onSearchClosedListener = { tabs.select(1) }
+        mOpenSearchTab = { tabs.select(2); binding.mainMenu.focusView() }
+    }
+
+    // fast28: the "Open on" setting. Gallery needs nothing; Search (chosen, or last used) opens the search field once
+    // the albums have drawn, so the launch itself is not a millisecond slower.
+    private var mOpenSearchTab: (() -> Unit)? = null
+
+    private fun applyOpenOn(savedInstanceState: Bundle?) {
+        try {
+            if (savedInstanceState != null || mIsThirdPartyIntent) return
+            val wanted = config.openOnTab.let { if (it == -1) config.lastUsedTab else it }
+            if (wanted == 2) {
+                binding.directoriesGrid.post { mOpenSearchTab?.invoke() }
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     private fun setupOptionsMenu() {

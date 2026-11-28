@@ -22,10 +22,32 @@ class App : FossifyApp() {
 
     override val isAppLockFeatureAvailable = true
 
+    // fast28 (owner 11-28-2026: "normal text white. Special / highlighted is my cyan. Just like the pa theme"): names,
+    // titles and rows turn pure white once; the cyan primary color stays and only marks what is special. Applied one
+    // time per theme version, so a color he later picks in Settings stays.
+    private fun applyFastTheme() {
+        try {
+            val prefs = getSharedPreferences("fast_theme", MODE_PRIVATE)
+            if (prefs.getInt("version", 0) < 2) {
+                val white = 0xFFFFFFFF.toInt()
+                val config = org.fossify.commons.helpers.BaseConfig.newInstance(this)
+                if (!config.isSystemThemeEnabled) {
+                    config.textColor = white
+                    config.customTextColor = white
+                }
+                prefs.edit().putInt("version", 2).apply()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     override fun onCreate() {
         PerfTrace.mark("app_onCreate")
         super.onCreate()
         PerfTrace.init(this)
+        // shared fast app pieces (fast28): one fixed top bar color on every screen, and the white text theme
+        org.fossify.gallery.helpers.FastTopBar.install(this)
+        applyFastTheme()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 startedActivities++
