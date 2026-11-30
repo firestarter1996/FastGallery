@@ -4,11 +4,11 @@ A fork of [Fossify Gallery](https://github.com/FossifyOrg/Gallery) tuned for ver
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="FastGallery icon">
 
-Latest release: [v24](https://github.com/firestarter1996/FastGallery/releases/latest), `FastGallery-1.13.1-fast26.apk` (11-23-2026).
+Latest release: [v25](https://github.com/firestarter1996/FastGallery/releases/latest), `FastGallery-1.13.1-fast29.apk` (11-30-2026).
 
 ## What is different
 
-| Problem in stock Fossify Gallery | FastGallery v24 |
+| Problem in stock Fossify Gallery | FastGallery v25 |
 |---|---|
 | Every launch and every folder open re walked the folder on disk (17k files in Camera, 20k in Screenshots) before showing anything current | A per folder signature (directory mtime + cached row count + scan options) lets unchanged folders load straight from the app's own database. The album list, the album screen and the file pickers share that cache. Pull to refresh still forces a full rescan. |
 | Thumbnail disk cache capped at 250 MB in `cache/`, so a big library re decoded full photos on every scroll, and Android emptied the cache under storage pressure | Thumbnail cache raised to 4 GB and moved to `no_backup/`. A nightly job (on by default, from midnight while charging) renders every visible album's thumbnails into it. |
@@ -31,6 +31,10 @@ Latest release: [v24](https://github.com/firestarter1996/FastGallery/releases/la
 | Camera, search and settings sit in the top bar and the menu | A floating bottom bar with Camera, Gallery, Search and Settings, drawn with plain views. It shows icons only by default (the pill shrinks to the four icons and stays centered) and the labels come back with one switch in Settings, "Bottom bar: icons only": the first thumbnail lands at 159 ms with the bar and 156 ms without on a Pixel 6 Pro, inside the run to run spread. The bar stays on screen in albums and in Settings too (Settings, "Keep navigation bar shown in albums and settings", on by default; off hides it there as before), and the album still opens in 55 ms against 57 ms without it |
 | The album list waits for the database and a folder scan before it shows anything on a cold start | The album grid as it was last shown is saved and drawn in the very first frame, and the real load updates it right after. Since v24 that saved grid also survives an app update, so the first launch after an update is as fast as any other: albums on screen 140 ms after the app starts on a Pixel 6 Pro, against 544 ms before when the update had thrown the saved grid away (normal cold starts unchanged at 142 ms) |
 | Settings is one long list with no way to find an option | A search field at the top of Settings filters the list as you type, by title and description, keeping each match under its section header, with a clear button and a "No matching settings" line. The keyboard closes when you scroll. Settings opens in 82 ms median against 79 ms before, inside the run to run spread (71 to 105 ms) |
+| In the background the app kept rescanning, loading thumbnails and answering MediaStore changes, so Android killed it for binder traffic and the next launch was cold | Nothing runs while the app sits in the background: the rescan and thumbnail loads stop when the screen is left and resume on return, MediaStore observers are off until a screen starts, and the grid lets go of off screen rows when Android caches the app |
+| The video player has no previous or next buttons and scrubbing waits for exact frames | Previous and next buttons step through the album's videos, the seek bar scrubs on key frames, and the poster frame is in the very first frame of the player |
+| Every screen picks its own top bar color, and an album opens black until its first thumbnails decode | One shared top bar color on every screen, and an album opens on its saved first screen of thumbnails even after the folder changed |
+| The recents screen shows the app icon on a circle of the app's primary color (light blue by default) | The recents screen draws the icon's own frame art with no colored circle behind it; launchers that keep a custom icon (Nova) are unchanged |
 
 Videos open in the app's own player unless you pick another one; upstream switched to the system player after the first run.
 

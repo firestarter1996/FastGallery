@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fast29 (owner 11-30-2026: "Fg has weird bg too."): the recents screen showed the icon on a light blue circle.
+     Commons builds the recents task description from getAppIconIDs() as a PNG bitmap plus the primary colour, and the
+     Pixel recents wraps a plain PNG in a circle of that colour. This XML makes decodeResource() return null, so recents
+     uses this activity icon. The Pixel recents always masks to a circle and fills a see through background with black,
+     so the frame art itself fills the whole mask (300 of 432 px covers the 288 px visible area): the circle is made of
+     the icon's own art, no added colour. The legacy PNGs stay in the APK; Nova keeps its own custom icon. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/fg_icon_rim" />
+    <foreground android:drawable="@drawable/ic_launcher_fg_recents" />
+</adaptive-icon>
