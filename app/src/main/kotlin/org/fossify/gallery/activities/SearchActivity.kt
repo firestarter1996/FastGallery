@@ -48,6 +48,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         binding.searchEmptyTextPlaceholder.setTextColor(getProperTextColor())
         getAllMedia()
         binding.searchFastscroller.updateColors(getProperPrimaryColor())
+        binding.searchFastscroller.keepHandleShown()  // fast31: fast scroll handle always shown
     }
 
     override fun onResume() {

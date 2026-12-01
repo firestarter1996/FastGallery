@@ -6,6 +6,7 @@
     android:paddingTop="@dimen/activity_margin">
 
     <com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
+        app:handleVisibilityDuration="0"
         android:id="@+id/media_fastscroller"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">

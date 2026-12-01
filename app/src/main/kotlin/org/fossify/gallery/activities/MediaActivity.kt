@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.extensions.keepHandleShown
 import android.view.View
 import android.app.WallpaperManager
 import android.content.Intent
@@ -266,6 +267,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         mBottomTabs?.applyColors()
 
         binding.mediaFastscroller.updateColors(primaryColor)
+        binding.mediaFastscroller.keepHandleShown()  // fast31: fast scroll handle always shown
         binding.mediaRefreshLayout.isEnabled = config.enablePullToRefresh
         getMediaAdapter()?.apply {
             dateFormat = config.dateFormat

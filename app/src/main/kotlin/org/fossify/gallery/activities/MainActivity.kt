@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import org.fossify.gallery.extensions.keepHandleShown
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -438,6 +439,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
 
         binding.directoriesFastscroller.updateColors(primaryColor)
+        binding.directoriesFastscroller.keepHandleShown()  // fast31: fast scroll handle always shown
         binding.directoriesRefreshLayout.isEnabled = config.enablePullToRefresh
         getRecyclerAdapter()?.apply {
             dateFormat = config.dateFormat

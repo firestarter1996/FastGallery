@@ -1,5 +1,6 @@
 package org.fossify.gallery.dialogs
 
+import org.fossify.gallery.extensions.keepHandleShown
 import android.graphics.Color
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
@@ -65,6 +66,7 @@ class PickDirectoryDialog(
         }
 
         binding.directoriesFastscroller.updateColors(activity.getProperPrimaryColor())
+        binding.directoriesFastscroller.keepHandleShown()  // fast31: fast scroll handle always shown
 
         configureSearchView()
 
