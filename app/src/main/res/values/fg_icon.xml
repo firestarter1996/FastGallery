@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- fast29: the dark outer edge of the gallery frame art, behind the adaptive icon for masks wider than the art -->
-    <color name="fg_icon_rim">#FF35353E</color>
-</resources>
