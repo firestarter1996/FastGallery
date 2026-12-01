@@ -62,9 +62,9 @@ data class Medium(
         sorting and SORT_BY_NAME != 0 -> name
         sorting and SORT_BY_PATH != 0 -> path
         sorting and SORT_BY_SIZE != 0 -> size.formatSize()
-        sorting and SORT_BY_DATE_MODIFIED != 0 -> modified.formatDate(context, dateFormat, timeFormat)
+        sorting and SORT_BY_DATE_MODIFIED != 0 -> org.fossify.gallery.helpers.FastBubbleTime.of(modified)
         sorting and SORT_BY_RANDOM != 0 -> name
-        else -> taken.formatDate(context)
+        else -> org.fossify.gallery.helpers.FastBubbleTime.of(taken)
     }
 
     fun getGroupingKey(groupBy: Int): String {

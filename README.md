@@ -4,7 +4,7 @@ A fork of [Fossify Gallery](https://github.com/FossifyOrg/Gallery) tuned for ver
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="FastGallery icon">
 
-Latest release: [v27](https://github.com/firestarter1996/FastGallery/releases/latest), `FastGallery-1.13.1-fast31.apk` (12-01-2026).
+Latest release: [v28](https://github.com/firestarter1996/FastGallery/releases/latest), `FastGallery-1.13.1-fast32.apk` (12-01-2026).
 
 ## What is different
 
@@ -36,6 +36,7 @@ Latest release: [v27](https://github.com/firestarter1996/FastGallery/releases/la
 | Every screen picks its own top bar color, and an album opens black until its first thumbnails decode | One shared top bar color on every screen, and an album opens on its saved first screen of thumbnails even after the folder changed |
 | The recents screen shows the app icon on a circle of the app's primary color (light blue by default) | The recents screen draws the gallery art at its normal size on Android's own dark circle, the same as Fast Dialer, with no colored circle; launchers that keep a custom icon (Nova) are unchanged |
 | The fast scroll handle fades out a second after the list stops, so it is gone by the time you reach for it | The fast scroll handle stays on the right edge all the time in the folders grid, every album, search and both pickers, and still jumps and shows its date bubble when dragged |
+| The fast scroll bubble follows the date and time format from Settings | The bubble shows the date with hours and minutes in mm-dd-yyyy and 12 hour time, for example 12-01-2026 2:41 PM, everywhere it shows a date |
 
 Videos open in the app's own player unless you pick another one; upstream switched to the system player after the first run.
 
