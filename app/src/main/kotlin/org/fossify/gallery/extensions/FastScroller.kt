@@ -12,6 +12,9 @@ fun RecyclerViewFastScroller.keepHandleShown() {
     if (getTag(com.qtalk.recyclerviewfastscroller.R.id.thumbIV) != null) return
     val list = (0 until childCount).map { getChildAt(it) }.firstOrNull { it is RecyclerView } as? RecyclerView ?: return
     setTag(com.qtalk.recyclerviewfastscroller.R.id.thumbIV, true)
+    // fast33 (owner 12-05-2026: "make all fsbs a consistent size, and make them wider", date pill to the left): the one
+    // handle size and pill place shared with Fast Dialer (helpers/FastScrollStandard.kt, same file in both apps)
+    org.fossify.gallery.helpers.FastScrollStandard.apply(this)
     val apply = {
         try {
             val handle = findViewById<View>(com.qtalk.recyclerviewfastscroller.R.id.thumbIV)
