@@ -4,7 +4,7 @@ A fork of [Fossify Gallery](https://github.com/FossifyOrg/Gallery) tuned for ver
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="FastGallery icon">
 
-Latest release: [v29](https://github.com/firestarter1996/FastGallery/releases/latest), `FastGallery-1.13.1-fast33.apk` (12-05-2026).
+Latest release: [v30](https://github.com/firestarter1996/FastGallery/releases/latest), `FastGallery-1.13.1-fast34.apk` (12-05-2026).
 
 ## What is different
 
@@ -26,6 +26,9 @@ Latest release: [v29](https://github.com/firestarter1996/FastGallery/releases/la
 | A playing video stopped when the screen turned off or the app went to the background | It keeps playing with audio, with a media notification, headset buttons and audio focus. Setting "Keep playing videos with the screen off", on by default. |
 | Double tap seek used upstream's 1/7 edge zones | Double tap the left or right third to jump 10 s back or forward; more taps within 750 ms stack (20 s, 30 s). A small dark pill with three chevrons shows the total in the tapped half. Setting "Double tap to seek", on by default; off brings back the old edge behaviour. |
 | Seeking in a playing video with the seek bar or a swipe could leave it paused | A playing video keeps playing after the seek and a paused one stays paused, in both video screens |
+| In the separate video player, the controls hid themselves again on every next or previous video | Controls that are showing stay up when you move to the next or previous video, until you tap to hide them |
+| The play and pause press circle was cut flat by the top edge of the controls, and the button was small | The press circle is drawn whole inside the button, and the button is 72 dp (60 dp before) |
+| After letting go of the seek bar the player decoded forward to the exact spot before it played again (Pixel 6 Pro, 4K phone clip: 95 to 165 ms) | Playback resumes from the frame already on screen when it is within 1 second of the spot (30 to 50 ms on the same clip); a farther spot still gets the exact seek |
 | The viewer started a full frame decode for five videos at once, so the one you opened showed up last | The open video decodes first and its neighbours wait their turn (uncached 4K clip on a Pixel 6 Pro: 758 ms before, 440 to 491 ms now) |
 | Opening an album draws every tile black for a frame, then redraws them all; a fast fling or a fast scroller drag shows rows of black tiles | On the folder tap the album's first screen of thumbnails is fetched while the album screen starts, so its first frame already has them (0 black frames in 3 recorded opens, 1 to 2 before), and a scroll preloader fetches the rows ahead of a scroll: frames with black tiles during a hard fast scroll went from about 210 of 290 to about 37, black area from 37% to about 2% of the grid, with album open time (57 ms), scroll frame times and memory unchanged on a Pixel 6 Pro |
 | Camera, search and settings sit in the top bar and the menu | A floating bottom bar with Camera, Gallery, Search and Settings, drawn with plain views. It shows icons only by default (the pill shrinks to the four icons and stays centered) and the labels come back with one switch in Settings, "Bottom bar: icons only": the first thumbnail lands at 159 ms with the bar and 156 ms without on a Pixel 6 Pro, inside the run to run spread. The bar stays on screen in albums and in Settings too (Settings, "Keep navigation bar shown in albums and settings", on by default; off hides it there as before), and the album still opens in 55 ms against 57 ms without it |

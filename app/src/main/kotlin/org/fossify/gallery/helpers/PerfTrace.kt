@@ -33,6 +33,11 @@ object PerfTrace {
             false
         }
         if (legacy) mark("legacy_mode")
+        seekExact = try {
+            java.io.File(context.filesDir, "perf_seek_exact").exists()
+        } catch (e: Exception) {
+            false
+        }
         noBottomBar = try {
             java.io.File(context.filesDir, "perf_no_bottom_bar").exists()
         } catch (e: Exception) {
@@ -43,6 +48,10 @@ object PerfTrace {
     /** Benchmark switch for the fast21 bottom bar: files/perf_no_bottom_bar hides it (before and after numbers). */
     @Volatile
     var noBottomBar = false
+
+    /** Benchmark switch (file files/perf_seek_exact): seek bar release always does the old exact seek. */
+    @Volatile
+    var seekExact = false
         private set
 
     @Volatile

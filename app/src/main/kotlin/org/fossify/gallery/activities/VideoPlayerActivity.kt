@@ -109,6 +109,10 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     companion object {
         private const val PLAY_WHEN_READY_DRAG_DELAY = 100L
         private const val EXTRA_QUEUE_AUTOPLAY = "fg_queue_autoplay"
+        // fast34: the previous or next button was pressed with the controls showing: the next video keeps them showing
+        private const val EXTRA_KEEP_CONTROLS = "fg_keep_controls"
+        // fast34: on seek bar release, a key frame this close to the chosen spot is played from as it is (no second seek)
+        private const val SEEK_RELEASE_SYNC_SLACK_MS = 1000L
         private const val UPDATE_INTERVAL_MS = 250L
         private const val TOUCH_SLOP_DIVIDER = 3
     }
@@ -454,7 +458,9 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             binding.videoVolumeController.beGone()
         }
 
-        if (config.hideSystemUI) {
+        // fast34 (owner 12-05-2026: "If I cycle between videos in fg, the controls ui should stay up"): a video opened
+        // with the previous or next button while the controls were showing does not hide them by itself
+        if (config.hideSystemUI && !intent.getBooleanExtra(EXTRA_KEEP_CONTROLS, false)) {
             Handler().postDelayed({
                 fullscreenToggled(true)
             }, HIDE_SYSTEM_UI_DELAY)
@@ -538,6 +544,13 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 }
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && mSeekReleaseAt != 0L) {
+                    org.fossify.gallery.helpers.PerfTrace.mark("seek_resumed", "ms=${android.os.SystemClock.uptimeMillis() - mSeekReleaseAt}")
+                    mSeekReleaseAt = 0L
+                }
+            }
+
             override fun onRenderedFirstFrame() {
                 org.fossify.gallery.helpers.PerfTrace.mark("player_first_frame")
                 mFirstFrameRendered = true
@@ -557,6 +570,9 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
             override fun onPlaybackStateChanged(@Player.State playbackState: Int) {
                 if (playbackState == Player.STATE_READY && !mWasVideoStarted) org.fossify.gallery.helpers.PerfTrace.mark("player_ready")
+                if ((playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) && mReleaseTarget >= 0L) {
+                    mExoPlayer?.let { finishSeekRelease(it, mReleaseTarget) }
+                }
                 when (playbackState) {
                     Player.STATE_READY -> videoPrepared()
                     Player.STATE_ENDED -> videoCompleted()
@@ -1021,6 +1037,8 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     }
 
     private var mOpeningQueued = false
+    private var mSeekReleaseAt = 0L
+    private var mReleaseTarget = -1L
 
     private fun openQueued(index: Int) {
         val medium = org.fossify.gallery.helpers.VideoQueue.at(index) ?: return
@@ -1044,6 +1062,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                     Intent(applicationContext, VideoPlayerActivity::class.java).apply {
                         setDataAndType(uri, getUriMimeType(medium.path, uri))
                         putExtra(EXTRA_QUEUE_AUTOPLAY, true)
+                        putExtra(EXTRA_KEEP_CONTROLS, !mIsFullscreen)
                         org.fossify.gallery.helpers.VideoPoster.putExtras(this, medium)
                         startActivity(this)
                     }
@@ -1117,6 +1136,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         val player = mExoPlayer ?: return
         if (!mScrubbing) {
             mScrubbing = true
+            mReleaseTarget = -1L
             mSeekHold = true
             mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
             player.playWhenReady = false
@@ -1132,11 +1152,33 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         mScrubbing = false
         mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
         player.setSeekParameters(SeekParameters.EXACT)
-        org.fossify.gallery.helpers.PerfTrace.mark("seek_release", "to=$ms playing=$mIsPlaying")
-        player.seekTo(ms)
+        // fast34 (owner 12-05-2026: "seeking with the seek bar causes a delay after position is set before playing"):
+        // the drag already left the player on the key frame nearest the chosen spot, with that frame on screen. When
+        // that frame is within a second of the spot, playback resumes from it at once; the old second (exact) seek made
+        // the decoder work through every frame from the key frame up to the spot before anything moved.
+        mSeekReleaseAt = android.os.SystemClock.uptimeMillis()
         mCurrTime = ms
-        if (mIsPlaying) player.playWhenReady = true
+        if (org.fossify.gallery.helpers.PerfTrace.seekExact) {
+            org.fossify.gallery.helpers.PerfTrace.mark("seek_release", "to=$ms exact=forced playing=$mIsPlaying")
+            player.seekTo(ms)
+            if (mIsPlaying) player.playWhenReady = true
+        } else if (player.playbackState == Player.STATE_READY) {
+            finishSeekRelease(player, ms)
+        } else {
+            // the last drag step is still landing on its key frame (a few ms): decide the moment it has
+            mReleaseTarget = ms
+        }
         mSeekHold = false
+    }
+
+    /** fast34: the drag's key frame is on screen. Close enough to the chosen spot = play from it; else one exact seek. */
+    private fun finishSeekRelease(player: ExoPlayer, ms: Long) {
+        mReleaseTarget = -1L
+        val shown = player.currentPosition
+        val resumeFromShown = Math.abs(shown - ms) <= SEEK_RELEASE_SYNC_SLACK_MS
+        org.fossify.gallery.helpers.PerfTrace.mark("seek_release", "to=$ms shown=$shown exact=${!resumeFromShown} playing=$mIsPlaying")
+        if (resumeFromShown) mCurrTime = shown else player.seekTo(ms)
+        if (mIsPlaying) player.playWhenReady = true
     }
 
     override fun onStartTrackingTouch(seekBar: SeekBar?) {
