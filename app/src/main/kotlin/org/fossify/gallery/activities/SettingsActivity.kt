@@ -232,6 +232,7 @@ class SettingsActivity : SimpleActivity() {
         setupKeepLastModified()
         setupNightlyThumbnailPreload()
         setupOpenOn()
+        setupNavPillBlur()
         setupBottomBarIconsOnly()
         setupKeepBottomBarInAlbums()
         setupEnablePullToRefresh()
@@ -749,6 +750,15 @@ class SettingsActivity : SimpleActivity() {
             else -> R.string.fg_tab_gallery
         }
     )
+
+    private fun setupNavPillBlur() {
+        binding.settingsNavPillBlur.isChecked = config.navPillBlur
+        binding.settingsNavPillBlurHolder.setOnClickListener {
+            binding.settingsNavPillBlur.toggle()
+            config.navPillBlur = binding.settingsNavPillBlur.isChecked
+            mBottomTabs?.applyColors()
+        }
+    }
 
     private fun setupBottomBarIconsOnly() {
         binding.settingsBottomBarIconsOnly.isChecked = config.bottomBarIconsOnly

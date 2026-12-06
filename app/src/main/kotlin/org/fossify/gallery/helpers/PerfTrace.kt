@@ -38,12 +38,21 @@ object PerfTrace {
         } catch (e: Exception) {
             false
         }
+        noFresh = try {
+            java.io.File(context.filesDir, "perf_no_fresh").exists()
+        } catch (e: Exception) {
+            false
+        }
         noBottomBar = try {
             java.io.File(context.filesDir, "perf_no_bottom_bar").exists()
         } catch (e: Exception) {
             false
         }
     }
+
+    /** Benchmark switch (file files/perf_no_fresh): no FreshFiles watcher, for before and after numbers (fast36) */
+    @Volatile
+    var noFresh = false
 
     /** Benchmark switch for the fast21 bottom bar: files/perf_no_bottom_bar hides it (before and after numbers). */
     @Volatile

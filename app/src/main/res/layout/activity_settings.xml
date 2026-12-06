@@ -75,13 +75,18 @@
 
     </org.fossify.commons.views.MyAppBarLayout>
 
+    <org.fossify.gallery.helpers.BlurSourceLayout
+        android:id="@+id/pill_blur_source"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/settings_nested_scrollview"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:fillViewport="true"
-        android:scrollbars="none"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+        android:scrollbars="none">
 
         <LinearLayout
             android:id="@+id/settings_holder"
@@ -972,6 +977,21 @@
             </RelativeLayout>
 
             <RelativeLayout
+                android:id="@+id/settings_nav_pill_blur_holder"
+                style="@style/SettingsHolderSwitchStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyMaterialSwitch
+                    android:id="@+id/settings_nav_pill_blur"
+                    style="@style/SettingsSwitchStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/fg_nav_pill_blur" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
                 android:id="@+id/settings_bottom_bar_icons_only_holder"
                 style="@style/SettingsHolderSwitchStyle"
                 android:layout_width="match_parent"
@@ -1246,6 +1266,7 @@
             </RelativeLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+    </org.fossify.gallery.helpers.BlurSourceLayout>
 
     <!-- fast25: the same floating bar as the folder list and albums -->
     <include

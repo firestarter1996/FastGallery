@@ -798,6 +798,19 @@ class MediaFetcher(val context: Context) {
      * (it also catches deletions and files MediaStore does not know). Returns the cached rows plus the new files, or
      * null when MediaStore lists nothing new. Off switch for benchmarks: files/perf_no_quick_additions.
      */
+    /**
+     * fast36: rows for files the FreshFiles watcher just saw, built from the files alone (no MediaStore query, no folder
+     * listing, no video duration read), so they can be shown at once; the normal scan replaces them moments later.
+     */
+    fun freshMedia(folder: String, files: List<File>): ArrayList<Medium> = try {
+        getMediaInFolder(
+            folder, false, false, context.config.filterMedia, true, true, false, ArrayList(), false,
+            HashMap(), HashMap(), onlyFiles = files
+        )
+    } catch (_: Throwable) {
+        ArrayList()
+    }
+
     private fun quickAdditions(
         folder: String, cached: List<Medium>, stored: String, filterMedia: Int, getProperDateTaken: Boolean, getProperLastModified: Boolean,
         getProperFileSize: Boolean, favoritePaths: ArrayList<String>, getVideoDurations: Boolean

@@ -55,7 +55,7 @@
             android:textSize="@dimen/bigger_text_size"
             android:visibility="gone" />
 
-        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        <org.fossify.gallery.helpers.BlurSwipeRefreshLayout
             android:id="@+id/media_refresh_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
@@ -76,7 +76,7 @@
                     app:spanCount="@integer/media_columns_vertical_scroll" />
 
             </com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller>
-        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+        </org.fossify.gallery.helpers.BlurSwipeRefreshLayout>
     </RelativeLayout>
 
     <!-- fast23: the same bar stays on the album grid (Settings, Keep navigation bar shown in albums) -->

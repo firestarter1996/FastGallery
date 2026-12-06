@@ -618,6 +618,11 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean("keep_bottom_bar_in_albums", true)
         set(keepBottomBarInAlbums) = prefs.edit().putBoolean("keep_bottom_bar_in_albums", keepBottomBarInAlbums).apply()
 
+    // fast35: blur what is behind the floating bottom bar (owner 12-05-2026), on by default, also for existing installs
+    var navPillBlur: Boolean
+        get() = prefs.getBoolean("nav_pill_blur", true)
+        set(navPillBlur) = prefs.edit().putBoolean("nav_pill_blur", navPillBlur).apply()
+
     // FastGallery: render every visible thumbnail into the cache overnight while charging (ThumbnailPreloader)
     var nightlyThumbnailPreload: Boolean
         get() = prefs.getBoolean("nightly_thumbnail_preload", true)

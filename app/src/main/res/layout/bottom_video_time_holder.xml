@@ -29,15 +29,16 @@
 
     <ImageView
         android:id="@+id/video_prev_file"
-        android:layout_width="@dimen/video_player_play_pause_size"
-        android:layout_height="@dimen/video_player_play_pause_size"
+        android:layout_width="@dimen/video_player_skip_size"
+        android:layout_height="@dimen/video_player_skip_size"
         android:layout_marginStart="@dimen/small_margin"
         android:background="@drawable/ripple_round_bounded"
         android:padding="@dimen/normal_margin"
         android:src="@drawable/ic_prev_outline_vector"
         android:visibility="invisible"
         app:layout_constraintEnd_toStartOf="@id/video_toggle_play_pause"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
+        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
         tools:visibility="visible" />
 
     <ImageView
@@ -55,15 +56,16 @@
 
     <ImageView
         android:id="@+id/video_next_file"
-        android:layout_width="@dimen/video_player_play_pause_size"
-        android:layout_height="@dimen/video_player_play_pause_size"
+        android:layout_width="@dimen/video_player_skip_size"
+        android:layout_height="@dimen/video_player_skip_size"
         android:layout_marginEnd="@dimen/small_margin"
         android:background="@drawable/ripple_round_bounded"
         android:padding="@dimen/normal_margin"
         android:src="@drawable/ic_next_outline_vector"
         android:visibility="invisible"
         app:layout_constraintStart_toEndOf="@id/video_toggle_play_pause"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
+        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
         tools:visibility="visible" />
 
     <TextView

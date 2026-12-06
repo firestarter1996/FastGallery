@@ -71,6 +71,7 @@ class App : FossifyApp() {
         Thread {
             ThumbnailPreloader.ensureScheduled(this)
             org.fossify.gallery.services.KeepAlive.start(this)
+            org.fossify.gallery.helpers.FreshFiles.start(this)   // fast36: new screenshots and photos known by name at once
             SvgModule.deleteOldCacheOnce(this)
         }.start()
         Reprint.initialize(this)

@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.gallery.extensions.config
 import kotlin.math.max
 
 /**
@@ -44,6 +45,7 @@ class BottomTabs(private val bar: LinearLayout, private val grid: RecyclerView?,
     private var extraBottom = 0
     private var baseMargin = -1
     private var iconsOnly: Boolean? = null
+    private var followed = false
 
     private val spacer = object : RecyclerView.ItemDecoration() {
         override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
@@ -184,10 +186,28 @@ class BottomTabs(private val bar: LinearLayout, private val grid: RecyclerView?,
             val primary = ctx.getProperPrimaryColor()
             val back = ctx.getProperBackgroundColor()
             val radius = 30f * ctx.resources.displayMetrics.density
-            bar.background = GradientDrawable().apply {
-                cornerRadius = radius
-                setColor(blend(back, text, 0.10f))
-                setStroke(max(1, ctx.resources.displayMetrics.density.toInt()), withAlpha(text, 0.14f))
+            // fast35: the blurred screen content under a see through tint when Settings, Nav pill background blur is on
+            val source = try {
+                val root = bar.rootView
+                root.findViewById<android.view.View>(org.fossify.gallery.R.id.pill_blur_source)
+                    ?: root.findViewById(org.fossify.gallery.R.id.directories_refresh_layout)
+                    ?: root.findViewById(org.fossify.gallery.R.id.media_refresh_layout)
+            } catch (_: Throwable) {
+                null
+            }
+            bar.background = PillBlur.background(
+                host = bar,
+                sourceView = source,
+                blur = ctx.config.navPillBlur,
+                backdrop = back,
+                tint = blend(back, text, 0.10f),
+                stroke = withAlpha(text, 0.14f),
+                strokeWidth = max(1, ctx.resources.displayMetrics.density.toInt()),
+                corner = radius,
+            )
+            if (!followed) {
+                followed = true
+                PillBlur.follow(bar, source)
             }
             for (i in 0 until bar.childCount) {
                 val tab = bar.getChildAt(i) as? ViewGroup ?: continue

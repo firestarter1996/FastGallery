@@ -390,6 +390,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     override fun onStart() {
         super.onStart()
         mStopped = false
+        org.fossify.gallery.helpers.FreshFiles.addListener(mFreshListener)
+        refreshFreshCovers()
         mTempShowHiddenHandler.removeCallbacksAndMessages(null)
     }
 
@@ -479,6 +481,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     override fun onStop() {
         super.onStop()
+        org.fossify.gallery.helpers.FreshFiles.removeListener(mFreshListener)
         if (!isChangingConfigurations) {
             mStopped = true
             mShouldStopFetching = true
@@ -1716,11 +1719,45 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         binding.directoriesFastscroller.beVisibleIf(binding.directoriesEmptyPlaceholder.isGone())
     }
 
+    // fast36 (owner 12-05-2026: "Fg still very slow to load latest sc when it was just taken"): an album whose newest file
+    // the FreshFiles watcher just saw shows it as its cover at once, before the album rescan; only albums already listed
+    // (hidden and excluded ones never are), only when the file is newer than the cover shown
+    private val mFreshListener: (java.io.File) -> Unit = { refreshFreshCovers() }
+
+    private fun refreshFreshCovers() {
+        try {
+            if (isFinishing || isDestroyed || PerfTrace.legacy) return
+            val adapter = getRecyclerAdapter() ?: return
+            val dirs = adapter.dirs.ifEmpty { mDirs }
+            if (dirs.isEmpty()) return
+            val patched = withFreshCovers(dirs)
+            if (patched !== dirs) setupAdapter(patched)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun withFreshCovers(dirs: ArrayList<Directory>): ArrayList<Directory> {
+        if (PerfTrace.legacy || dirs.isEmpty()) return dirs
+        val fresh = org.fossify.gallery.helpers.FreshFiles.newestByFolder()
+        if (fresh.isEmpty()) return dirs
+        var out: ArrayList<Directory>? = null
+        dirs.forEachIndexed { i, dir ->
+            val file = fresh[dir.path.lowercase()] ?: return@forEachIndexed
+            val time = file.lastModified()
+            if (dir.tmb == file.path || time <= dir.modified) return@forEachIndexed
+            if (out == null) out = ArrayList(dirs)
+            out!![i] = dir.copy(tmb = file.path, modified = time, taken = maxOf(dir.taken, time), mediaCnt = dir.mediaCnt + 1)
+            PerfTrace.mark("fresh_cover", "${dir.name} ${file.name}")
+        }
+        return out ?: dirs
+    }
+
     private fun setupAdapter(
-        dirs: ArrayList<Directory>,
+        dirsIn: ArrayList<Directory>,
         textToSearch: String = binding.mainMenu.getCurrentQuery(),
         forceRecreate: Boolean = false
     ) {
+        val dirs = withFreshCovers(dirsIn)
         val currAdapter = binding.directoriesGrid.adapter
         val distinctDirs = dirs
             .distinctBy { it.path.getDistinctPath() }

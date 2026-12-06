@@ -48,7 +48,11 @@ import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.FAVORITES
 import org.fossify.commons.helpers.IS_FROM_GALLERY
 import org.fossify.commons.helpers.REQUEST_EDIT_IMAGE
+import org.fossify.commons.helpers.SORT_BY_NAME
+import org.fossify.commons.helpers.SORT_BY_PATH
 import org.fossify.commons.helpers.SORT_BY_RANDOM
+import org.fossify.commons.helpers.SORT_BY_SIZE
+import org.fossify.commons.helpers.SORT_DESCENDING
 import org.fossify.commons.helpers.VIEW_TYPE_GRID
 import org.fossify.commons.helpers.VIEW_TYPE_LIST
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -90,6 +94,8 @@ import org.fossify.gallery.extensions.showRestoreConfirmationDialog
 import org.fossify.gallery.extensions.tryDeleteFileDirItem
 import org.fossify.gallery.extensions.updateWidgets
 import org.fossify.gallery.helpers.ScanCache
+import org.fossify.gallery.helpers.FreshFiles
+import org.fossify.gallery.helpers.GROUP_BY_NONE
 import org.fossify.gallery.helpers.MediaSnapshot
 import org.fossify.gallery.helpers.PerfTrace
 import org.fossify.gallery.helpers.BottomTabs
@@ -209,6 +215,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     override fun onStart() {
         super.onStart()
+        FreshFiles.addListener(mFreshListener)
+        if (mMedia.isNotEmpty() && mPath.isNotEmpty()) mFreshListener(File(mPath, ""))
         if (mItemCacheSize > 0) binding.mediaGrid.setItemViewCacheSize(mItemCacheSize)   // fast27: back after a trim
         mTempShowHiddenHandler.removeCallbacksAndMessages(null)
     }
@@ -311,6 +319,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     override fun onStop() {
         super.onStop()
+        FreshFiles.removeListener(mFreshListener)
         // fast27: a fling still running when the album is left kept binding rows, so Glide went on decoding about 60 to 100
         // thumbnails (4 to 5 s of CPU) after the app was in the background.
         if (!isChangingConfigurations && !PerfTrace.legacy) binding.mediaGrid.stopScroll()
@@ -766,13 +775,63 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         !mIsGetImageIntent && !mIsGetVideoIntent && !mIsGetAnyIntent && !isPathOnOTG(mPath) && !config.isFolderProtected(mPath) &&
         !MediaSnapshot.isDisabled(this)
 
+    // fast36 (owner 12-05-2026: "Fg still very slow to load latest sc when it was just taken"): a file the FreshFiles
+    // watcher saw land in this folder goes on top of the shown list at once, before MediaStore or the folder scan know it
+    private val mFreshListener: (File) -> Unit = { file ->
+        if (!isFinishing && !isDestroyed && (file.parent.equals(mPath, true) || file.path.equals(mPath, true)) && mMedia.isNotEmpty()) {
+            val shown = mMedia
+            ensureBackgroundThread {
+                val merged = withFresh(shown)
+                if (merged !== shown) runOnUiThread {
+                    if (!isFinishing && !isDestroyed && mMedia === shown) {
+                        mMedia = merged
+                        setupAdapter()
+                    }
+                }
+            }
+        }
+    }
+
+    /** [media] with the fresh files of this folder it lacks added on top (newest first sort) or at the end (oldest first) */
+    private fun withFresh(media: ArrayList<ThumbnailItem>): ArrayList<ThumbnailItem> {
+        try {
+            if (PerfTrace.legacy || !canUseMediaSnapshot() || media.isEmpty()) return media
+            val fresh = FreshFiles.recentIn(mPath)
+            if (fresh.isEmpty()) return media
+            val sorting = config.getFolderSorting(mPath)
+            val byDate = sorting and (SORT_BY_NAME or SORT_BY_PATH or SORT_BY_SIZE or SORT_BY_RANDOM) == 0
+            if (!byDate || config.getFolderGrouping(mPath) and GROUP_BY_NONE == 0) return media
+            val newestFirst = sorting and SORT_DESCENDING != 0
+            val edge = HashSet<String>()
+            val n = media.size
+            for (i in 0 until minOf(n, 256)) (media[if (newestFirst) i else n - 1 - i] as? Medium)?.let { edge.add(it.path) }
+            val missing = fresh.filter { it.path !in edge }
+            if (missing.isEmpty()) return media
+            val rows = MediaFetcher(applicationContext).freshMedia(mPath, missing)
+            if (rows.isEmpty()) return media
+            rows.sortByDescending { it.modified }
+            val out = ArrayList<ThumbnailItem>(n + rows.size)
+            if (newestFirst) {
+                out.addAll(rows)
+                out.addAll(media)
+            } else {
+                out.addAll(media)
+                out.addAll(rows.asReversed())
+            }
+            PerfTrace.mark("fresh_merged", "n=${rows.size} ${rows.first().name}")
+            return out
+        } catch (_: Throwable) {
+            return media
+        }
+    }
+
     private fun bindMediaSnapshot() {
         if (mMedia.isNotEmpty() || !canUseMediaSnapshot()) return
         val started = PerfTrace.sinceStart()
         val snapshot = MediaSnapshot.read(this, mPath)
         PerfTrace.mark("media_snapshot", "n=${snapshot?.size ?: -1} took=${PerfTrace.sinceStart() - started} $mPath")
         if (snapshot.isNullOrEmpty()) return
-        mMedia = snapshot
+        mMedia = withFresh(snapshot)
         binding.loadingIndicator.hide()
         // bound right after the first frame: binding ~40 tiles inside the first traversal delayed the album screen
         // itself by ~30 ms; this way it appears as fast as before and the thumbnails follow one frame later
@@ -1132,6 +1191,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private fun gotMedia(media: ArrayList<ThumbnailItem>, isFromCache: Boolean) {
         mIsGettingMedia = false
         PerfTrace.mark("got_media", "cache=$isFromCache n=${media.size}")
+        @Suppress("NAME_SHADOWING") val media = withFresh(media)
         if (!mIsGetImageIntent && !mIsGetVideoIntent && !mIsGetAnyIntent && media.any { it is Medium && it.isVideo() }) {
             org.fossify.gallery.helpers.PlayerPrewarm.warm(this)
         }
