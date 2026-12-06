@@ -13,7 +13,7 @@ import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
  * Fast Dialer and FastGallery (only the package line differs): change it in one, copy it to the other.
  *
  * Handle: 16 dp wide and 48 dp tall on screen (it was about 10 x 40), with a 32 dp wide touch strip.
- * Date pill: straight left of the handle, centred on it, 28 dp clear of it so a thumb on the handle never covers it
+ * Date pill: straight left of the handle, centred on it, 40 dp of clear space between them as seen on screen (28 dp offset, about 2 dp seen, until 12-06-2026: "Global fsb date / time pill should be moved left more") so a thumb on the handle never covers it
  * (the way Google Photos and Google Files place theirs). It was above the handle, its bottom edge at the handle's top.
  *
  * Nothing here runs per frame: sizes are set once, and the pill's place is corrected inside the one setY call the
@@ -22,7 +22,11 @@ import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
 object FastScrollStandard {
     const val HANDLE_WIDTH_DP = 16f
     const val HANDLE_HEIGHT_DP = 48f
-    const val PILL_GAP_DP = 28f
+    // 12-06-2026: the SEEN gap between the pill and the handle, the same 40 dp as Nagram XF's bars (Fast Scroll and
+    // Chat List Scroll Bar). The library's own place leaves about 14 dp (measured on a Pixel 6 Pro), so the pill is
+    // shifted left by the difference.
+    const val PILL_GAP_DP = 40f
+    private const val LIBRARY_PILL_GAP_DP = 14f
 
     // the library pads its handle picture 12 dp on the inside and 4 dp on the screen edge side
     private const val LIBRARY_PADDING_DP = 16f
@@ -36,7 +40,10 @@ object FastScrollStandard {
             val old = scroller.popupTextView
             val pill = if (old is FastPill) old else swapPill(scroller, old)
             pill.handleHeightPx = handleH
-            pill.translationX = -dp(ctx, PILL_GAP_DP).toFloat()
+            // 12-06-2026: the library places the pill with setX on every drag, which wiped a plain translationX (the
+            // fast33 28 dp offset never showed). The shift is now applied inside the pill's own setTranslationX.
+            pill.shiftPx = dp(ctx, PILL_GAP_DP - LIBRARY_PILL_GAP_DP).toFloat().coerceAtLeast(0f)
+            pill.translationX = 0f
         } catch (_: Throwable) {
             // a library change must never break the list: the stock look stays
         }
@@ -70,6 +77,12 @@ object FastScrollStandard {
     /** The date pill. The library puts its bottom edge at the top of the handle; this drops it level with the handle. */
     class FastPill(context: Context) : AppCompatTextView(context) {
         var handleHeightPx = 0
+        var shiftPx = 0f
+
+        // every horizontal placement (the library's setX included) lands shiftPx further left
+        override fun setTranslationX(translationX: Float) {
+            super.setTranslationX(translationX - shiftPx)
+        }
 
         override fun setY(y: Float) {
             var want = y + (height + handleHeightPx) / 2f
