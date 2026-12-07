@@ -27,6 +27,12 @@
         android:icon="@drawable/ic_share_vector"
         android:title="@string/share"
         app:showAsAction="always" />
+    <!-- fast39 (owner 12-07-2026: "Fg video player should get an I (info) button like the imgs"): same item as the image viewer -->
+    <item
+        android:id="@+id/menu_properties"
+        android:icon="@drawable/ic_info_vector"
+        android:title="@string/properties"
+        app:showAsAction="ifRoom" />
     <item
         android:id="@+id/menu_open_with"
         android:showAsAction="never"

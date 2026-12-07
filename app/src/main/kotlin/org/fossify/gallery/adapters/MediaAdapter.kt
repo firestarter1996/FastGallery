@@ -129,6 +129,7 @@ class MediaAdapter(
 
     init {
         setupDragListener(true)
+        org.fossify.gallery.helpers.FastDots.update(recyclerView, media, sorting)   // fast39 guide dots
     }
 
     override fun getActionMenuId() = R.menu.cab_media
@@ -632,6 +633,7 @@ class MediaAdapter(
             currentMediaHash = thumbnailItems.hashCode()
             media = thumbnailItems
             notifyDataSetChanged()
+            org.fossify.gallery.helpers.FastDots.update(recyclerView, media, sorting)   // fast39 guide dots
             finishActMode()
         }
     }

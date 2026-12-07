@@ -68,6 +68,7 @@ import org.fossify.commons.extensions.onGlobalLayout
 import org.fossify.commons.extensions.setDrawablesRelativeWithIntrinsicBounds
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
+import org.fossify.commons.extensions.getRealPathFromURI
 import org.fossify.commons.extensions.updateBrightness
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
@@ -270,6 +271,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 R.id.menu_default_orientation -> toggleOrientation(SCREEN_ORIENTATION_UNSPECIFIED)
                 R.id.menu_open_with -> openPath(mUri!!.toString(), true)
                 R.id.menu_share -> shareMediumPath(mUri!!.toString())
+                R.id.menu_properties -> showVideoProperties()
                 else -> return@setOnMenuItemClickListener false
             }
             return@setOnMenuItemClickListener true
@@ -1241,4 +1243,29 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     }
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+
+    // fast39: the (i) button opens the same properties sheet as the image viewer. The player gets a FileProvider uri
+    // (content://<app>.provider/external_files/<path>), so the real path is read from it; never throws.
+    private fun showVideoProperties() {
+        try {
+            val uri = mUri ?: return
+            var path: String? = null
+            if (uri.scheme == "file") path = uri.path
+            if (path == null) {
+                val seg = uri.pathSegments
+                if (seg.size > 1 && seg[0] == "external_files") {
+                    val rest = seg.drop(1).joinToString("/")
+                    val ext = java.io.File(android.os.Environment.getExternalStorageDirectory(), rest)
+                    path = if (ext.exists()) ext.absolutePath else "/$rest"
+                }
+            }
+            if (path == null) path = try { getRealPathFromURI(uri) } catch (_: Throwable) { null }
+            if (path == null || !java.io.File(path).exists()) {
+                toast(org.fossify.commons.R.string.unknown_error_occurred)
+                return
+            }
+            org.fossify.commons.dialogs.PropertiesDialog(this, path, false)
+        } catch (_: Throwable) {
+        }
+    }
 }
