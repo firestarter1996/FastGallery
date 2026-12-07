@@ -655,7 +655,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     private fun showSortingDialog() {
-        ChangeSortingDialog(this, false, true, mPath) {
+        ChangeSortingDialog(this, false, true, mPath, filterCallback = { refreshAfterFilterChange() }) {
             mLoadedInitialPhotos = false
             binding.mediaGrid.adapter = null
             getMedia()
@@ -663,12 +663,14 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     private fun showFilterMediaDialog() {
-        FilterMediaDialog(this) {
-            mLoadedInitialPhotos = false
-            binding.mediaRefreshLayout.isRefreshing = true
-            binding.mediaGrid.adapter = null
-            getMedia()
-        }
+        FilterMediaDialog(this) { refreshAfterFilterChange() }
+    }
+
+    private fun refreshAfterFilterChange() {
+        mLoadedInitialPhotos = false
+        binding.mediaRefreshLayout.isRefreshing = true
+        binding.mediaGrid.adapter = null
+        getMedia()
     }
 
     private fun emptyRecycleBin() {

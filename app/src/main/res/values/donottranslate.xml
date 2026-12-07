@@ -19,4 +19,10 @@
     <string name="fg_search_settings">Search settings</string>
     <string name="fg_clear_search">Clear search</string>
     <string name="fg_no_matching_settings">No matching settings</string>
+    <!-- fast38 (owner 12-07-2026: "Sort by in fg should also include media type. Like filtering for videos only.") -->
+    <string name="fg_media_type">Media type</string>
+    <string name="fg_media_all">All</string>
+    <string name="fg_media_photos_only">Photos only</string>
+    <string name="fg_media_videos_only">Videos only</string>
+    <string name="fg_media_gifs_only">GIFs only</string>
 </resources>

@@ -97,6 +97,53 @@
         </RadioGroup>
 
         <ImageView
+            android:id="@+id/sorting_dialog_media_divider"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/divider_height"
+            android:background="@color/divider_grey"
+            android:importantForAccessibility="no" />
+
+        <org.fossify.commons.views.MyTextView
+            android:id="@+id/sorting_dialog_media_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/small_margin"
+            android:paddingTop="@dimen/medium_margin"
+            android:text="@string/fg_media_type"
+            android:textSize="@dimen/smaller_text_size" />
+
+        <RadioGroup
+            android:id="@+id/sorting_dialog_radio_media"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="@dimen/medium_margin">
+
+            <org.fossify.commons.views.MyCompatRadioButton
+                android:id="@+id/sorting_dialog_media_all"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fg_media_all" />
+
+            <org.fossify.commons.views.MyCompatRadioButton
+                android:id="@+id/sorting_dialog_media_photos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fg_media_photos_only" />
+
+            <org.fossify.commons.views.MyCompatRadioButton
+                android:id="@+id/sorting_dialog_media_videos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fg_media_videos_only" />
+
+            <org.fossify.commons.views.MyCompatRadioButton
+                android:id="@+id/sorting_dialog_media_gifs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fg_media_gifs_only" />
+        </RadioGroup>
+
+        <ImageView
             android:id="@+id/sorting_dialog_order_divider"
             android:layout_width="match_parent"
             android:layout_height="@dimen/divider_height"

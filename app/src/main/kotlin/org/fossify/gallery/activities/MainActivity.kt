@@ -830,7 +830,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     private fun showSortingDialog() {
-        ChangeSortingDialog(this, true, false) {
+        ChangeSortingDialog(this, true, false, filterCallback = { refreshAfterFilterChange() }) {
             binding.directoriesGrid.adapter = null
             if (config.directorySorting and SORT_BY_DATE_MODIFIED != 0 || config.directorySorting and SORT_BY_DATE_TAKEN != 0) {
                 getDirectories()
@@ -845,12 +845,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     private fun showFilterMediaDialog() {
-        FilterMediaDialog(this) {
-            mShouldStopFetching = true
-            binding.directoriesRefreshLayout.isRefreshing = true
-            binding.directoriesGrid.adapter = null
-            getDirectories()
-        }
+        FilterMediaDialog(this) { refreshAfterFilterChange() }
+    }
+
+    private fun refreshAfterFilterChange() {
+        mShouldStopFetching = true
+        binding.directoriesRefreshLayout.isRefreshing = true
+        binding.directoriesGrid.adapter = null
+        getRecyclerAdapter()?.directorySorting = config.directorySorting
+        getDirectories()
     }
 
     private fun showAllMedia() {
