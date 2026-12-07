@@ -91,7 +91,7 @@ class ChangeSortingDialog(
     // folder rules are unchanged. A mix set in Filter media that is none of these four leaves every radio unchecked
     // and is kept as it is unless he picks one. The portraits bit he may have set is carried through.
     private val portraitBit get() = config.filterMedia and TYPE_PORTRAITS
-    private val photoBits = TYPE_IMAGES or TYPE_RAWS or TYPE_SVGS
+    private val photoBits get() = TYPE_IMAGES or TYPE_RAWS or TYPE_SVGS   // getter: read inside init, before field initializers below it run
 
     private fun setupMediaRadio() {
         val f = config.filterMedia and TYPE_PORTRAITS.inv()
