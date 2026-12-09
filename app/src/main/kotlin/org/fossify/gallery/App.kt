@@ -47,6 +47,8 @@ class App : FossifyApp() {
         PerfTrace.init(this)
         // shared fast app pieces (fast28): one fixed top bar color on every screen, and the white text theme
         org.fossify.gallery.helpers.FastTopBar.install(this)
+        // fast40: the spoken Send command works in every text box and dialog (shared fast app piece)
+        org.fossify.gallery.helpers.FastVoiceSend.install(this)
         applyFastTheme()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
