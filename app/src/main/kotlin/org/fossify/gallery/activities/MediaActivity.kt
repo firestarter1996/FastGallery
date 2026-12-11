@@ -171,6 +171,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     companion object {
         var mMedia = ArrayList<ThumbnailItem>()
+        private const val FIRST_FRAME_HOLD_MS = 350L   // fast41: longest the album waits for its first screen of thumbnails
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -210,7 +211,44 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             showFilterMediaDialog()
         }
 
+        holdFirstFrameForThumbnails()
         updateWidgets()
+    }
+
+    /**
+     * fast41 (owner 11-24-2026: "Fg still black screen on album launch"). The album screen used to draw its first frame
+     * the moment the tiles were laid out, before their thumbnails had decoded, so the album flashed a black grid (about
+     * 130 ms on the 6 Pro without a warm snapshot, longer on a busy phone) and filled in row by row. The first frame is now
+     * held until every tile on screen has its thumbnail, at most [FIRST_FRAME_HOLD_MS]; meanwhile the albums screen stays
+     * on show, so the album appears complete. Runs once per screen creation, never again.
+     */
+    private fun holdFirstFrameForThumbnails() {
+        if (PerfTrace.legacy) return
+        val root = binding.root
+        val started = android.os.SystemClock.uptimeMillis()
+        val listener = object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val waited = android.os.SystemClock.uptimeMillis() - started
+                if (waited < FIRST_FRAME_HOLD_MS && !isFinishing && !isDestroyed && !firstScreenThumbsReady()) return false
+                if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnPreDrawListener(this)
+                PerfTrace.mark("album_first_frame", "held=$waited")
+                return true
+            }
+        }
+        root.viewTreeObserver.addOnPreDrawListener(listener)
+    }
+
+    /** true once the grid shows tiles and every media tile on screen has its thumbnail drawable (or failed to an icon) */
+    private fun firstScreenThumbsReady(): Boolean {
+        val grid = binding.mediaGrid
+        if (grid.adapter == null || grid.childCount == 0) return false
+        var tiles = 0
+        for (i in 0 until grid.childCount) {
+            val thumb = grid.getChildAt(i)?.findViewById<android.widget.ImageView>(R.id.medium_thumbnail) ?: continue
+            if (thumb.drawable == null) return false
+            tiles++
+        }
+        return tiles > 0
     }
 
     override fun onStart() {
@@ -833,12 +871,13 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         val snapshot = MediaSnapshot.read(this, mPath)
         PerfTrace.mark("media_snapshot", "n=${snapshot?.size ?: -1} took=${PerfTrace.sinceStart() - started} $mPath")
         if (snapshot.isNullOrEmpty()) return
-        mMedia = withFresh(snapshot)
+        val shown = withFresh(snapshot)   // fast41: the bind below checked the raw snapshot, so a fresh file on top skipped it
+        mMedia = shown
         binding.loadingIndicator.hide()
         // bound right after the first frame: binding ~40 tiles inside the first traversal delayed the album screen
         // itself by ~30 ms; this way it appears as fast as before and the thumbnails follow one frame later
         binding.mediaGrid.post {
-            if (!isFinishing && !isDestroyed && mMedia === snapshot && binding.mediaGrid.adapter == null) {
+            if (!isFinishing && !isDestroyed && mMedia === shown && binding.mediaGrid.adapter == null) {
                 setupAdapter()
             }
         }

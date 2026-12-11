@@ -24,6 +24,7 @@ import android.view.MotionEvent
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.RelativeLayout
@@ -330,6 +331,18 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             // Apply the margin to the pill
             (mPlaybackSpeedPill.layoutParams as? RelativeLayout.LayoutParams)?.apply {
                 setMargins(0, pillTopMargin, 0, 0)
+            }
+
+            // fast41 (owner 11-20 and 12-05-2026: the video kept playing while he dragged the seek bar): the seek bar sat
+            // inside the bottom system gesture strip (the home handle), so a sideways drag along it was taken by the
+            // system's app switch gesture, the bar got a cancel, the scrub ended and playback resumed under his finger.
+            // The controls now sit just above that strip, so the bar keeps the whole drag (paused) until he lets go.
+            val gestureBottom = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom
+            (binding.bottomVideoTimeHolder.root.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                if (lp.bottomMargin != gestureBottom) {
+                    lp.bottomMargin = gestureBottom
+                    binding.bottomVideoTimeHolder.root.layoutParams = lp
+                }
             }
 
             // Return the insets so other views can consume them if needed
