@@ -4,7 +4,7 @@ A fork of [Fossify Gallery](https://github.com/FossifyOrg/Gallery) tuned for ver
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="FastGallery icon">
 
-Latest release: [v34](https://github.com/firestarter1996/FastGallery/releases/latest), `FastGallery-1.13.1-fast39.apk` (12-07-2026).
+Latest release: [latest](https://github.com/firestarter1996/FastGallery/releases/latest), `FastGallery-1.13.1-fast41.apk` (12-11-2026).
 
 ## What is different
 
@@ -38,6 +38,8 @@ Latest release: [v34](https://github.com/firestarter1996/FastGallery/releases/la
 | The photo or video only filter sits in its own Filter media dialog in the menu | Sort by has a Media type section too (All, Photos only, Videos only, GIFs only), in the album list and in every album. It sets the same filter as Filter media, so hidden folders and the scan cache work as before. Pixel 6 Pro: cold start 164 ms against 175 ms before, album scroll p90 13 ms against 14 ms, both inside the run to run spread |
 | The album fast scroll bar is a plain track with nothing to aim at | Guide dots on the track, the same look as the Nagram XF bar: one dot where each day starts (each new hour in an album with fewer than 3 days), never closer than 7 dp, at most 60. Dragging onto a dot shows that day in the date pill. Found once per list on a background thread, drawn only when the list changes |
 | The separate video player has no properties button | The same (i) button as the photo viewer, in the top bar, opening the same properties sheet |
+| The video seek bar sat inside the system's bottom gesture strip, so a sideways drag on it was taken by the app switch gesture and the video kept playing under the finger | The controls sit just above that strip (its height comes from the system), so the bar keeps the whole drag: the video stays paused until you let go, then plays on |
+| An album with no saved first screen opened as a grid of black tiles that filled in row by row (about 130 ms on a Pixel 6 Pro, longer on a busy phone) | The album's first frame waits until every tile on screen has its thumbnail, at most 350 ms, so it appears complete (Pixel 6 Pro: 0 black frames, held 46 to 148 ms in a 5 minute stress run) |
 | Settings is one long list with no way to find an option | A search field at the top of Settings filters the list as you type, by title and description, keeping each match under its section header, with a clear button and a "No matching settings" line. The keyboard closes when you scroll. Settings opens in 82 ms median against 79 ms before, inside the run to run spread (71 to 105 ms) |
 | In the background the app kept rescanning, loading thumbnails and answering MediaStore changes, so Android killed it for binder traffic and the next launch was cold | Nothing runs while the app sits in the background: the rescan and thumbnail loads stop when the screen is left and resume on return, MediaStore observers are off until a screen starts, and the grid lets go of off screen rows when Android caches the app |
 | The video player has no previous or next buttons and scrubbing waits for exact frames | Previous and next buttons step through the album's videos, the seek bar scrubs on key frames, and the poster frame is in the very first frame of the player |
